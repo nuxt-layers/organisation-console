@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/organisation-console",
+  "version": "0.1.0-target",
+  "classification": "presentation",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "OrganisationConsole",
+      "contractVersion": "1",
+      "interfaces": [
+        "archetype-definition",
+        "archetype-composition",
+        "console-operations",
+        "console-http",
+        "console-presentation",
+        "error-definitions",
+        "permission-definitions",
+        "configuration-definitions",
+        "help-resources",
+        "internationalisation-resources"
+      ]
+    }
+  ],
+  "requires": [
+    { "capability": "Authentication", "contractVersion": "1", "optional": true, "interfaces": ["authentication-assertion", "session-management", "reauthentication"], "purpose": "Protected and workspace modes require it: verified caller, assurance and step-up, supplied through the host Caller port." },
+    { "capability": "Identity", "contractVersion": "2", "optional": true, "interfaces": ["directory-query", "standing-query", "governance-facts"], "purpose": "Protected and workspace modes require it: permitted organisational contexts and governance facts." },
+    { "capability": "Authorisation", "contractVersion": "5", "optional": true, "interfaces": ["access-decision", "access-scope-query", "permission-policy"], "purpose": "Protected and workspace modes require it: permission registration and fail-closed decisions." },
+    { "capability": "ErrorNormalisation", "contractVersion": "1", "optional": false, "purpose": "Safe error catalogue and projections of the package root. The definitions entry point does not use it." },
+    { "capability": "Clock", "contractVersion": "1", "optional": true, "purpose": "Protected and workspace modes require it: observation, freshness, expiry and evidence time." },
+    { "capability": "Audit", "contractVersion": "1", "optional": true, "purpose": "Protected and workspace modes require evidence intake for evidence-bearing access and selection; evidence query is optional." },
+    { "capability": "SemanticPresentationTheme", "contractVersion": "1", "optional": true, "purpose": "Workspace mode requires it." },
+    { "capability": "UI", "contractVersion": "1", "optional": true, "purpose": "Workspace mode requires it: accessible components." },
+    { "capability": "Configuration", "contractVersion": "2", "optional": true, "interfaces": ["setting-declaration", "effective-settings", "configuration-revision", "setting-change"], "purpose": "Settings and archetype selection. Without it selection cannot be applied." },
+    { "capability": "Profile", "contractVersion": "3", "optional": true, "purpose": "Permitted member names in the people section." },
+    { "capability": "Party", "contractVersion": "1", "optional": true, "purpose": "Party references and representation evidence in the people section." },
+    { "capability": "Membership", "contractVersion": null, "contractStatus": "unpublished", "optional": true, "purpose": "Participating membership; unavailable until published." },
+    { "capability": "Job", "contractVersion": null, "contractStatus": "unpublished", "optional": true, "purpose": "Position query; unavailable until published." },
+    { "capability": "Employment", "contractVersion": null, "contractStatus": "unpublished", "optional": true, "purpose": "Employment history; unavailable until published." },
+    { "capability": "Subscription", "contractVersion": "1", "optional": true, "purpose": "Subscriptions, allocation and entitlement in the commercial section." },
+    { "capability": "Pricing", "contractVersion": "1", "optional": true, "purpose": "Price decisions in the commercial section." },
+    { "capability": "Billing", "contractVersion": "1", "optional": true, "purpose": "Billing arrangements in the commercial section." },
+    { "capability": "Invoice", "contractVersion": "1", "optional": true, "purpose": "Invoice documents and settlement status." },
+    { "capability": "StorageService", "contractVersion": "2", "optional": true, "purpose": "Usage and enforcement in the resources section." },
+    { "capability": "PublisherService", "contractVersion": "2", "optional": true, "purpose": "Published policies and documents." },
+    { "capability": "Privacy", "contractVersion": "1", "optional": true, "purpose": "Disclosure constraints." },
+    { "capability": "LegalCompliance", "contractVersion": "1", "optional": true, "purpose": "Qualified constraints." },
+    { "capability": "Workflow", "contractVersion": "1", "optional": true, "purpose": "Approvals in the work section." },
+    { "capability": "Task", "contractVersion": null, "contractStatus": "unpublished", "optional": true, "purpose": "Task progress; unavailable until a list read is published." },
+    { "capability": "Notifications", "contractVersion": "1", "optional": true, "purpose": "Inbox in the work section." },
+    { "capability": "Reporting", "contractVersion": "1", "optional": true, "purpose": "Reports in the evidence section." },
+    { "capability": "Search", "contractVersion": "1", "optional": true, "purpose": "Authorised discovery only." },
+    { "capability": "IamIntegration", "contractVersion": null, "contractStatus": "unpublished", "optional": true, "purpose": "Navigation to coordinated identity and access journeys." },
+    { "capability": "Logging", "contractVersion": "1", "optional": true, "purpose": "Diagnostic intake." },
+    { "capability": "Observability", "contractVersion": "1", "optional": true, "purpose": "Signal intake." }
+  ],
+  "publicExports": [".", "./definitions", "./settings"],
+  "ports": [
+    { "port": "caller", "optional": true, "purpose": "Required in protected and workspace modes." },
+    { "port": "access", "optional": true, "purpose": "Required in protected and workspace modes." },
+    { "port": "clock", "optional": true, "purpose": "Required in protected and workspace modes." },
+    { "port": "session", "optional": true, "purpose": "Active context selection, owned by the host session." },
+    { "port": "contexts", "optional": true, "purpose": "Permitted organisational contexts." },
+    { "port": "evidence", "optional": true, "purpose": "Audit evidence intake." },
+    { "port": "diagnostics", "optional": true },
+    { "port": "sources", "optional": true, "purpose": "Configuration and section sources bound to owners' public contracts." }
+  ]
+}

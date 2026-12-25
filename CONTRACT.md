@@ -27,6 +27,7 @@ The Console gives an authorised person a workspace for one organisational contex
 |---|---|---|
 | `@nuxt-layers/organisation-console/definitions` | Definition types and pure functions (§4.2) | Nothing: no Nuxt, network, caller or provider |
 | `@nuxt-layers/organisation-console` | All types, `composeOrganisationConsole`, the permission, error, event and log declarations | Error Normalisation 1 |
+| `@nuxt-layers/organisation-console/sources` | Adapters over owners' published services (§3.3) | Types of the owners used |
 | `@nuxt-layers/organisation-console/settings` | `selectionSettingContribution` (§2.2) | Configuration 2 |
 | The package as a Nuxt layer | HTTP routes, screens, components, help and messages | Workspace mode |
 
@@ -48,6 +49,7 @@ export default defineNuxtConfig({
 ```ts
 // server/plugins/organisation-console.ts — the only Console wiring
 import { composeOrganisationConsole } from '@nuxt-layers/organisation-console'
+import { configurationSource } from '@nuxt-layers/organisation-console/sources'
 
 export default defineNitroPlugin((nitro) => {
   const organisationConsole = composeOrganisationConsole({
@@ -59,7 +61,9 @@ export default defineNitroPlugin((nitro) => {
     },
     releases: [officeContribution],          // §4.1; may be empty
     inventory: installedContracts,           // §4.1
-    sources: { configuration: configurationSource }   // §3.3; all optional
+    sources: {                               // §3.3; all optional
+      configuration: configurationSource({ changes: getConfigurationChanges(), subject: configurationSubject })
+    }
   })
   nitro.hooks.hook('close', () => organisationConsole.shutdown())
 })
@@ -243,7 +247,7 @@ Where §4.7 requires evidence, the Console proceeds only on `accepted`, or `pend
 
 ### 3.3 Sources
 
-Each source is optional. A source is a set of request-bound functions that the host binds from the owning service's public contract. The Console never imports an owning service.
+Each source is optional. The Console owns the adapter from an owner's published service to the shapes below; the host passes that service and a function that establishes the owner's request context. **A host maps no owner result.**
 
 ```ts
 interface ConsoleSources {
@@ -306,7 +310,47 @@ interface SourceProjection {
 
 A source must apply its owner's current permissions and disclosure rules to the signed-in person, return only permitted values, honour `signal`, and answer `unavailable`, never an empty result, when it cannot tell. The Console cannot widen what a source returns. A source must not invoke a command, quota admission or reconciliation to answer a read.
 
-**Which owner reads exist today.** A section source can be bound only to a read the owner publishes. All owner contracts listed are targets.
+The adapters, from `/sources`:
+
+```ts
+interface SourceRequest { scope: ConsoleScope; purpose: string; correlationId: string; deadline: string }
+interface Bound<Service, Context> {
+  service: Service                                   // the owner's published service
+  context(event: unknown, request: SourceRequest): Promise<Context | null>   // null: denied
+}
+
+export declare function configurationSource(input: {
+  changes: ReturnType<typeof getConfigurationChanges>
+  subject(event: unknown): Promise<ConfigurationSubject | null>
+}): ConfigurationSource
+export declare function identitySource(input: Bound<ReturnType<typeof getIdentityMemberships>, Authority>): SectionSource
+export declare function subscriptionSource(input: Bound<Pick<SubscriptionService, 'listSubscriptions'>, SubscriptionContext>): SectionSource
+export declare function billingSource(input: Bound<Pick<BillingService, 'listArrangements'>, RequestContext>): SectionSource
+export declare function invoiceSource(input: Bound<Pick<InvoiceService, 'listDocuments'>, InvoiceContext>): SectionSource
+export declare function storageSource(input: Bound<Pick<StorageService, 'usage'>, StorageContext>): SectionSource
+export declare function workflowSource(input: Bound<Pick<WorkflowService, 'listCases'>, CallContext>): SectionSource
+export declare function notificationsSource(input: { inbox(event: unknown, limit?: number): Promise<Inbox> }): SectionSource
+export declare function reportingSource(input: Bound<Pick<ReportingService, 'listRuns'>, ContextSelector>): SectionSource
+export declare function auditSource(input: { query: ReturnType<typeof createAudit>['query'] }): SectionSource
+```
+
+The capitalised owner types are those of the owner's contract (entries in the consumed public contracts). `SubscriptionContext`, `InvoiceContext` and `StorageContext` are the owners' `Context` types.
+
+| Adapter | Section | `factKind` | `value` members, where the owner discloses them |
+|---|---|---|---|
+| `identitySource` | people | `identity.membership` | `kind`, `state`, `standing` |
+| `subscriptionSource` | commercial | `subscription.agreement` | `phase`, `evidenceStatus` |
+| `billingSource` | commercial | `billing.arrangement` | `state` |
+| `invoiceSource` | commercial | `invoice.document` | `type`, `direction`, `state`, `fiscalNumber`, `issuedAt` |
+| `storageSource` | resources | `storage.usage` | `liveBytes`, `liveObjects`, `reservedBytes` |
+| `workflowSource` | work | `workflow.case` | `kind`, `state`, `action`, `dueAt` |
+| `notificationsSource` | work | `notifications.notice` | `title`, `purpose`, `readAt` |
+| `reportingSource` | evidence | `reporting.run` | `state`, `certainty`, `requestedAt` |
+| `auditSource` | evidence | `audit.evidence` | `action`, `outcome`, `occurrenceTime`, `disposition` |
+
+`resourceRef` is the owner's identifier for the record (the group for usage), `revision` the owner's revision and `value` omits absent members. An owner's refusal maps to `denied`; its failure or unknown answer to `unavailable`; its partial coverage to facts with status `partial` and `coverage`. An adapter calls only the named read and follows the owner's cursor.
+
+**Which owner reads exist today.** A section source can be bound only to a read the owner publishes. All owner contracts listed are targets. Compatibility 1 has the adapters above. For every other source there is none: its feature is `unavailable` until a later compatible Console release adds an adapter, or the owner itself publishes a `SectionSource`.
 
 | Source | Section | Owner read to bind | Where the owner publishes none |
 |---|---|---|---|
@@ -328,7 +372,7 @@ A source must apply its owner's current permissions and disclosure rules to the 
 | `search` | any | search query, as discovery only | No screen or operation requires it |
 | `iam-integration` | people | operation status; navigation to its journeys | Coordinated journey `unavailable` |
 
-Until an owner publishes a read, the host must leave that source unbound. It must not invent the interface or substitute data.
+The host must leave a source without an adapter unbound. It must not invent the interface, write the adapter or substitute data.
 
 ## 4. Client and server functions
 

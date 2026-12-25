@@ -31,7 +31,7 @@ Where they disagree, or either is silent on something needed, stop and raise it 
 - Layout: `shared/` for types and the pure definition core, `server/` for composition, operations and routes, `app/` for screens and components, `help/` and `i18n/` for resources. No `src/` directory.
 - `./definitions` must stay synchronous, side-effect free and free of Nuxt, Node-only, network and provider dependencies.
 - Operations are framework-independent; Nuxt files only adapt them.
-- Each source adapter is owned here or bound by the host as `CONTRACT.md` §3.3 states. No host writes Console logic.
+- Source adapters (`./sources`) are owned here and call only the reads `CONTRACT.md` §3.3 names. No host maps an owner's result.
 - Every provider call is bounded, cancellable and fails closed where authority is concerned.
 - Toolchain: `toolchain.json`, `.node-version` and `.npmrc`. No package manifest or lockfile exists yet; create them with the first implementation from the recorded versions.
 - Declarations: keep `capability.json` and `infrastructure-requirements.json` consistent with `CONTRACT.md` and valid against the governing schemas. `provides` describes the target contract while `status` is `target-contract`.

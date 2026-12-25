@@ -17,4 +17,6 @@ No implementation, test result or release is claimed.
 ### Required before release
 
 - Implementation of the contract and its verification (`CONTRACT.md` §8).
-- Reconciliation of section sources whose owners publish no suitable read: Membership, Job, Employment and Task; list reads for Party and Pricing; IAM Integration journeys; Theme Manager integration.
+- Source adapters for Authorisation, Profile, Party, Pricing, Publisher, Privacy, Legal Compliance, Search and IAM Integration, once the reads to use are agreed with their owners.
+- Reads from Membership, Job, Employment and Task, which publish none suitable.
+- Theme Manager integration.

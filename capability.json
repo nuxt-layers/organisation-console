@@ -57,7 +57,7 @@
     { "capability": "Logging", "contractVersion": "1", "optional": true, "purpose": "Diagnostic intake." },
     { "capability": "Observability", "contractVersion": "1", "optional": true, "purpose": "Signal intake." }
   ],
-  "publicExports": [".", "./definitions", "./settings"],
+  "publicExports": [".", "./definitions", "./settings", "./sources"],
   "ports": [
     { "port": "caller", "optional": true, "purpose": "Required in protected and workspace modes." },
     { "port": "access", "optional": true, "purpose": "Required in protected and workspace modes." },

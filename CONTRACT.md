@@ -449,6 +449,7 @@ interface ReleaseContribution {
   release: string
   definitions?: readonly ArchetypeDefinition[]
   sections?: readonly SectionDescriptor[]
+  sectionActions?: readonly (ActionDescriptor & { sectionId: string })[]   // adds actions to a built-in or contributed section
 }
 
 interface SectionDescriptor {
@@ -875,6 +876,8 @@ Workspace mode only. The layer mounts these under `routeBase`; the host adds its
 | `/work` | `OrganisationConsoleSectionView` | Tasks, approvals and notices with status and due time | `getSection`, `getNavigationIntent` |
 | `/evidence` | `OrganisationConsoleSectionView` | Audit records and reports with period, coverage and export status | same |
 | `/status` | `OrganisationConsoleSectionView` | Feature readiness, reason, observation time, safe recovery link (V and D) | `getCompositionStatus`, `getNavigationIntent` |
+
+Built-in sections declare no owner action of their own. An owner's actions and destinations reach them only through `sectionActions` in a selected release, at most 32 per section.
 
 Section ids are `overview`, `contexts`, `archetypes`, `people`, `commercial`, `resources`, `settings`, `work`, `evidence` and `status`; contributed sections use `<namespace>.<name>`. A section whose source is not composed is omitted, or labelled unavailable where the person may know of it.
 

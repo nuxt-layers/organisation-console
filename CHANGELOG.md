@@ -17,6 +17,5 @@ No implementation, test result or release is claimed.
 ### Required before release
 
 - Implementation of the contract and its verification (`CONTRACT.md` §8).
-- Source adapters for Authorisation, Profile, Party, Pricing, Publisher, Privacy, Legal Compliance, Search and IAM Integration, once the reads to use are agreed with their owners.
-- Reads from Membership, Job, Employment and Task, which publish none suitable.
+- Published reads from Membership, Job, Employment and Task matching `CONTRACT.md` §3.3.
 - Theme Manager integration.

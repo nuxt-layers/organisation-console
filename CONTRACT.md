@@ -254,6 +254,14 @@ Each source is optional. The Console owns the adapter from an owner's published 
 interface ConsoleSources {
   configuration?: ConfigurationSource
   sections?: Partial<Record<SourceId, SectionSource>>
+  constraints?: Partial<Record<'privacy' | 'legal-compliance', ConstraintSource>>
+}
+
+interface ConstraintSource {
+  resolve(event: unknown, request: {
+    scope: ConsoleScope; sectionId: string; action: ActionDescriptor; resourceRef?: string
+    at: string; correlationId: string
+  }): Promise<SourceAnswer<readonly SourceFact[]>>
 }
 
 // `change` must be idempotent on requestId, compare expectedRevision, and answer a repeat with the first outcome.
@@ -296,6 +304,7 @@ type SourceId =
 interface SectionSource {
   read(event: unknown, request: {
     scope: ConsoleScope; sectionId: string; page: PageRequest; signal: AbortSignal; correlationRef: string
+    organisationRef?: string                   // of the active context, when known
   }): Promise<SourceAnswer<SourceProjection>>
 }
 
@@ -335,9 +344,46 @@ export declare function workflowSource(input: Bound<Pick<WorkflowService, 'listC
 export declare function notificationsSource(input: { inbox(event: unknown, limit?: number): Promise<Inbox> }): SectionSource
 export declare function reportingSource(input: Bound<Pick<ReportingService, 'listRuns'>, ContextSelector>): SectionSource
 export declare function auditSource(input: { query: ReturnType<typeof createAudit>['query'] }): SectionSource
+export declare function authorisationSource(input: Bound<Pick<AuthorisationService, 'listAssignments'>, AuthorisationCall>): SectionSource
+export declare function profileSource(input: Bound<Pick<ProfileService, 'findGroupMemberNames'>, ProfileContext>): SectionSource
+export declare function partySource(input: Bound<Pick<PartyService, 'getParty'>, PartyContext>): SectionSource
+export declare function pricingSource(input: Bound<Pick<PricingService, 'listQuotes'>, PricingCaller>): SectionSource
+export declare function publisherSource(input: {
+  listPublishedDocuments: typeof listPublishedDocuments
+  query(event: unknown, request: SourceRequest): Promise<PublisherListingQuery | null>   // site, type and viewer
+}): SectionSource
+export declare function searchSource(input: Bound<Pick<SearchService, 'query'>, SearchCall>): SectionSource
+export declare function privacyConstraints(input: Bound<Pick<PrivacyService, 'resolveDisclosure'>, PrivacyContext>): ConstraintSource
+export declare function legalConstraints(input: Bound<Pick<BookingLegalFacet, 'getQualifiedConstraints'>, LegalContext>): ConstraintSource
+
+// Reads whose owners have not yet published them: see "Required owner reads".
+export declare function membershipSource<C>(input: Bound<{ listMembers: OwnerList<C, MemberRow> }, C>): SectionSource
+export declare function jobSource<C>(input: Bound<{ listPositions: OwnerList<C, PositionRow> }, C>): SectionSource
+export declare function employmentSource<C>(input: Bound<{
+  listEngagements: OwnerList<C, EngagementRow>; listAssignments?: OwnerList<C, AssignmentRow> }, C>): SectionSource
+export declare function taskSource<C>(input: Bound<{ listMyWork: OwnerList<C, TaskRow> }, C>): SectionSource
 ```
 
-The capitalised owner types are those of the owner's contract (entries in the consumed public contracts). `SubscriptionContext`, `InvoiceContext` and `StorageContext` are the owners' `Context` types.
+The capitalised owner types are those of the owner's contract (entries in the consumed public contracts). A name here prefixed with an owner's name, such as `SubscriptionContext`, `AuthorisationCall` or `PartyService`, is that owner's type, which its own contract may name without the prefix (`Context`, `Call`, `Service`).
+
+**Required owner reads.** Membership, Job, Employment and Task design these reads but publish no TypeScript for them. The Console requires the shape below; the owner's contract must supply it or a compatible facet before the feature can be composed. A mock implements it directly.
+
+```ts
+type OwnerList<Context, Row> = (context: Context, query: { cursor?: string; limit: number; search?: string }) => Promise<
+  | { status: 'ok'; rows: readonly Row[]; nextCursor?: string; coverage: 'complete' | 'partial' | 'unknown'; asOf: string }
+  | { status: 'denied' | 'unavailable' }>
+
+interface Row { id: string; revision?: string; from?: string; until?: string }
+interface MemberRow extends Row { standing?: string; level?: string }
+interface PositionRow extends Row { title?: string; state?: string }
+interface EngagementRow extends Row { category?: string; status?: string; positionRef?: string }
+interface AssignmentRow extends Row {
+  subjectRef: string; positionRevision?: string; competentAuthority: string; direction?: string; standing: string
+}
+interface TaskRow extends Row { title?: string; status?: string; dueGroup?: string; dueAt?: string }
+```
+
+`context` for these carries the tenant and group the person was checked for; the owner applies its own permission (`membership.read` or `self.read`, `job.read`, Employment `read`, `tasks:view`).
 
 `identityContexts` supplies the `contexts` port from the signed-in person's own memberships and groups, and `auditEvidence` the `evidence` port from Audit intake. For these two, `request.scope` carries the installation with empty tenant and group until a context is chosen. A host writes neither port.
 
@@ -352,32 +398,37 @@ The capitalised owner types are those of the owner's contract (entries in the co
 | `notificationsSource` | work | `notifications.notice` | `title`, `purpose`, `readAt` |
 | `reportingSource` | evidence | `reporting.run` | `state`, `certainty`, `requestedAt` |
 | `auditSource` | evidence | `audit.evidence` | `action`, `outcome`, `occurrenceTime`, `disposition` |
+| `authorisationSource` | people | `authorisation.assignment` | `principalId`, `roleId`, `state`, `validFrom`, `expiresAt` |
+| `profileSource` | people | `profile.member-name` | `displayName` |
+| `partySource` | people | `party.reference` | `kind`, `usable` |
+| `membershipSource` | people | `membership.member` | `standing`, `level` |
+| `jobSource` | people | `job.position` | `title`, `state` |
+| `employmentSource` | people | `employment.engagement`; `employment.assignment` with `appointment` | `category`, `status`, `positionRef` |
+| `pricingSource` | commercial | `pricing.quote` | `quoteNumber`, `state`, `currency` |
+| `publisherSource` | settings | `publisher.document` | `type`, `path`, `publishedAt` |
+| `taskSource` | work | `task.item` | `title`, `status`, `dueGroup`, `dueAt` |
+| `searchSource` | every built-in section, only when `search` is given | `search.result` | `title`, `resourceType` |
+| `privacyConstraints` | constraints | `privacy.disclosure` | `status` |
+| `legalConstraints` | constraints | `legal.constraint` | `result`, `action` |
 
+Some reads need an input. Without it the adapter returns no facts with `coverage: 'input-required'`, and the section is `partial`, never `empty`:
+
+- `profileSource` needs `search` of 2 to 100 characters.
+- `partySource` reads the context's `organisationRef`, or else the `partyRef` filter.
+- `privacyConstraints` is consulted only for an action with `disclosureCategories` (§4.1); with none it returns nothing.
+
+`resolveConstraints` returns the owning section source's `constraints` for the action together with what the constraint sources return. A `denied` or `unavailable` constraint source gives `state: 'unavailable'`, never an unrestricted answer. `iam-integration` needs no adapter: its journeys and status are reached through contributed actions (§6).
 `resourceRef` is the owner's identifier for the record (the group for usage), `revision` the owner's revision and `value` omits absent members. An owner's refusal maps to `denied`; its failure or unknown answer to `unavailable`; its partial coverage to facts with status `partial` and `coverage`. An adapter calls only the named read and follows the owner's cursor.
 
-**Which owner reads exist today.** A section source can be bound only to a read the owner publishes. All owner contracts listed are targets. Compatibility 1 has the adapters above. For every other source there is none: its feature is `unavailable` until a later compatible Console release adds an adapter, or the owner itself publishes a `SectionSource`.
+**Which owner reads exist today.** All owner contracts are targets.
 
-| Source | Section | Owner read to bind | Where the owner publishes none |
-|---|---|---|---|
-| `identity` | people | group, membership, owner and invitation queries | |
-| `authorisation` | people | own access and permitted assignments | |
-| `profile` | people | group member name query | |
-| `party` | people | party and representation reads by known reference | No list: show referenced parties only |
-| `membership`, `job`, `employment` | people | none published | Feature `unavailable` |
-| `subscription` | commercial | subscriptions and licensed allocations | |
-| `pricing` | commercial | price decision by known reference | No list: no plan catalogue |
-| `billing`, `invoice` | commercial | arrangements; documents and settlement | |
-| `storage` | resources | usage and resource list | |
-| `publisher` | settings | publication query of named publications | |
-| `privacy`, `legal-compliance` | settings | disclosure and qualified constraints | |
-| `workflow` | work | case list and outcome | |
-| `task` | work | none published | Feature `unavailable` |
-| `notifications` | work | own inbox | |
-| `audit`, `reporting` | evidence | authorised evidence query; run list and status | |
-| `search` | any | search query, as discovery only | No screen or operation requires it |
-| `iam-integration` | people | operation status; navigation to its journeys | Coordinated journey `unavailable` |
+| Source | Read published by the owner |
+|---|---|
+| `identity`, `authorisation`, `profile`, `party`, `subscription`, `billing`, `invoice`, `pricing`, `storage`, `publisher`, `privacy`, `legal-compliance` (bounded facet), `workflow`, `notifications`, `audit`, `reporting`, `search` | Yes |
+| `membership`, `job`, `employment`, `task` | No: designed reads, required above |
+| `authentication`, `iam-integration` | No read is bound: sign-in comes through `caller`; journeys through contributed actions |
 
-The host must leave a source without an adapter unbound. It must not invent the interface, write the adapter or substitute data.
+The host must leave unbound any source whose owner does not yet supply the read. It must not write an adapter or substitute data.
 
 ## 4. Client and server functions
 
@@ -474,6 +525,7 @@ interface ActionDescriptor {
   requiredPermissionRef: string                // the owner's permission
   destination: Destination
   statusOperationRef?: string
+  disclosureCategories?: readonly string[]     // Privacy categories the action discloses
 }
 ```
 
@@ -489,7 +541,7 @@ interface ActionDescriptor {
 
 Identifiers, keys and kinds match `^[a-z][a-z0-9]*([.-][a-z0-9]+)*$` (a single word such as `office` is valid). Versions are Semantic Versioning 2.0.0. Refused: duplicate JSON keys; the keys `__proto__`, `prototype` and `constructor`; unknown members; an unsupported `schemaVersion`; unresolved references; a default that breaks its own field; relationship constraints that are recursive; and executable expressions.
 
-**Digest.** `sha256:` followed by the lower-case hexadecimal SHA-256 of the RFC 8785 canonical form of the definition without its `digest` member. A definition is trusted only when its digest is correct **and** equals the digest of the same id and version in a selected release. A digest a user supplies proves nothing.
+**Digest.** `sha256:` followed by the lower-case hexadecimal SHA-256 of the RFC 8785 canonical form of the definition without its `digest` member. It is the same digest as Cryptographic's `sha256-v1` profile with a `sha256:` prefix; no library is needed. A definition is trusted only when its digest is correct **and** equals the digest of the same id and version in a selected release. A digest a user supplies proves nothing.
 
 **Compatibility.** `compatible` when every `compatibleContracts` entry is satisfied by the inventory; `incompatible` when one is known to be unsatisfied; `unknown` when the inventory says nothing about the capability. Only `compatible` definitions can be applied.
 

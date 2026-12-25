@@ -49,15 +49,16 @@ export default defineNuxtConfig({
 ```ts
 // server/plugins/organisation-console.ts — the only Console wiring
 import { composeOrganisationConsole } from '@nuxt-layers/organisation-console'
-import { configurationSource } from '@nuxt-layers/organisation-console/sources'
+import { auditEvidence, configurationSource, identityContexts } from '@nuxt-layers/organisation-console/sources'
 
 export default defineNitroPlugin((nitro) => {
   const organisationConsole = composeOrganisationConsole({
     mode: 'workspace',
     installationId: useRuntimeConfig().installationId,
     host: {
-      caller: resolveCaller, access: decide, clock: systemClock,
-      session: contextSession, contexts: contextDirectory, evidence: auditEvidence
+      caller: resolveCaller, access: decide, clock: systemClock, session: contextSession,
+      contexts: identityContexts({ service: getIdentitySelf(), context: identityAuthority }),
+      evidence: auditEvidence({ submit: audit.submit })
     },
     releases: [officeContribution],          // §4.1; may be empty
     inventory: installedContracts,           // §4.1
@@ -323,6 +324,8 @@ export declare function configurationSource(input: {
   changes: ReturnType<typeof getConfigurationChanges>
   subject(event: unknown): Promise<ConfigurationSubject | null>
 }): ConfigurationSource
+export declare function identityContexts(input: Bound<ReturnType<typeof getIdentitySelf>, Authority>): ContextDirectoryPort
+export declare function auditEvidence(input: { submit: ReturnType<typeof createAudit>['submit'] }): EvidencePort
 export declare function identitySource(input: Bound<ReturnType<typeof getIdentityMemberships>, Authority>): SectionSource
 export declare function subscriptionSource(input: Bound<Pick<SubscriptionService, 'listSubscriptions'>, SubscriptionContext>): SectionSource
 export declare function billingSource(input: Bound<Pick<BillingService, 'listArrangements'>, RequestContext>): SectionSource
@@ -335,6 +338,8 @@ export declare function auditSource(input: { query: ReturnType<typeof createAudi
 ```
 
 The capitalised owner types are those of the owner's contract (entries in the consumed public contracts). `SubscriptionContext`, `InvoiceContext` and `StorageContext` are the owners' `Context` types.
+
+`identityContexts` supplies the `contexts` port from the signed-in person's own memberships and groups, and `auditEvidence` the `evidence` port from Audit intake. For these two, `request.scope` carries the installation with empty tenant and group until a context is chosen. A host writes neither port.
 
 | Adapter | Section | `factKind` | `value` members, where the owner discloses them |
 |---|---|---|---|
@@ -688,7 +693,7 @@ Facts are never inferred. `empty` means a successful, authorised and complete re
 
 ### 4.4 Behaviour
 
-**Context.** There is no default context from a last sign-in. A previous selection is restored only after current checks. `selectContext` compares `contextEpoch` with the current one (`stale-context` on a difference), stores a new selection with a new epoch and invalidates everything read under the old one: facts, forms, cursors, errors, dialogs and late responses. After an uncertain switch, read the current context again before repeating. Revoked access is refused on the next request.
+**Context.** The first page of `listContexts` without a search begins with the active context, carrying its `contextEpoch`; this is how a client reads the current generation. There is no default context from a last sign-in. A previous selection is restored only after current checks. `selectContext` compares `contextEpoch` with the current one (`stale-context` on a difference), stores a new selection with a new epoch and invalidates everything read under the old one: facts, forms, cursors, errors, dialogs and late responses. After an uncertain switch, read the current context again before repeating. Revoked access is refused on the next request.
 
 **Selection.** `applySelection`, in order: check permissions V, A and M; check the epoch; resolve the exact definition and digest; refuse retired, unsupported or incompatible versions and invalid overrides; record `selection.submission-attempted`; send one Configuration change with `requestId = idempotencyKey` and `expectedRevision`, which Configuration compares; record the outcome; return it. Configuration enforces its own permission, assurance, procedure and evidence, and decides the result.
 
